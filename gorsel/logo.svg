@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="197 165 860 860" role="img" aria-label="Logo: börkten esinlenen çift sivri kristal ve V duvar">
+  <!-- orijinal görselin geometrisi (1254 px), parlama ve geçiş yerine düz tonlar -->
+  <!-- çift sivri tepe; altı duvarın arkasında kalır -->
+  <polygon points="578,220 360,600 540,730" fill="#1E6FD9"/>
+  <polygon points="676,220 895,600 714,730" fill="#16559F"/>
+  <!-- yarığın aydınlık iç kenarları -->
+  <polygon points="578,220 528,730 560,730" fill="#5CC8FF"/>
+  <polygon points="676,220 690,730 722,730" fill="#5CC8FF"/>
+  <!-- yan kanatçıklar -->
+  <polygon points="236,553 400,462 264,567" fill="#5CC8FF"/>
+  <polygon points="1018,553 855,462 990,567" fill="#5CC8FF"/>
+  <!-- V duvar: sol ve sağ yüz, üst kenar şeridi -->
+  <polygon points="236,553 628,770 628,970 236,760" fill="#2277D6"/>
+  <polygon points="628,770 1018,553 1018,760 628,970" fill="#3BA8F5"/>
+  <polygon points="236,553 628,770 1018,553 1018,567 628,784 236,567" fill="#8FE0FF"/>
+</svg>

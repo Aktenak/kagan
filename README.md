@@ -1,8 +1,18 @@
+<div align="center">
+
+<img src="gorsel/logo.svg" width="112" alt="Kağan logosu">
+
 # Aktenak Kağan
 
-Bilgisayarında çalışan Türkçe yapay zekâ asistanı (Windows). Hesap yok; sohbetler ve notlar bilgisayarında kalır.
+**Bilgisayarında çalışan Türkçe yapay zekâ asistanı (Windows)**
 
-**[Son sürümü indir](https://github.com/Aktenak/kagan/releases/latest)** · [Tanıtım sayfası](https://aktenak.tech/projeler/kagan/)
+Hesap yok; sohbetler ve notlar bilgisayarında kalır.
+
+**[Son sürümü indir](https://github.com/Aktenak/kagan/releases/latest)** · [Tanıtım sayfası](https://aktenak.tech/projeler/kagan/) · [Sürüm yazısı](https://aktenak.tech/devlog/kagan-0-1-0/) · [English](#english)
+
+<img src="gorsel/ekran.png" width="820" alt="Kağan penceresi: solda sohbet listesi, ortada sohbet, sağda bir dosyayı silmek için Onayla ve Reddet düğmeli onay kartı.">
+
+</div>
 
 > 0.1.0 bir deneme sürümüdür. Şimdilik yalnız NVIDIA ekran kartlı tek bir bilgisayarda denendi. Sorun yaşarsan [Issues](https://github.com/Aktenak/kagan/issues) bölümüne yaz.
 
