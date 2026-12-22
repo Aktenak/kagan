@@ -1,0 +1,40 @@
+# Aktenak Kağan
+
+Bilgisayarında çalışan Türkçe yapay zekâ asistanı (Windows). Hesap yok; sohbetler ve notlar bilgisayarında kalır.
+
+**[Son sürümü indir](https://github.com/Aktenak/kagan/releases/latest)** · [Tanıtım sayfası](https://aktenak.tech/projeler/kagan/)
+
+> 0.1.0 bir deneme sürümüdür. Şimdilik yalnız NVIDIA ekran kartlı tek bir bilgisayarda denendi. Sorun yaşarsan [Issues](https://github.com/Aktenak/kagan/issues) bölümüne yaz.
+
+## Neler yapar
+
+- "Notlarımda ara" dediğinde seçtiğin not klasöründe arar, notu okur ve yanıtında kullanır.
+- Bir dosyayı silmeden önce onay kartı gösterir; onaylarsan dosya çöp kutusuna gider.
+- Web'de arama yapar (DuckDuckGo). Sohbette bir notun okunduysa önce sorar.
+- Önerilen model [Yıldırım](https://huggingface.co/Aktenak/Kagan-Yildirim-4B)'ı uygulamanın içinden indirir. Qwen, Gemma, Llama ve Ministral de listede; kendi GGUF dosyanı ya da Ollama, LM Studio gibi yerel bir sunucuyu da seçebilirsin.
+
+## Kurulum
+
+1. [Son sürümden](https://github.com/Aktenak/kagan/releases/latest) `AktenakKagan-0.1.0-kurulum.exe` dosyasını indir ve çalıştır. Yönetici izni gerekmez.
+2. Dosya imzalı değil. Windows "bilinmeyen yayıncı" uyarısı gösterirse önce aşağıdaki özeti karşılaştır, sonra **Ek bilgi → Yine de çalıştır** de.
+3. İlk açılışta adını, istersen not klasörünü ve modeli seç. Yıldırım yaklaşık 2,7 GB iner.
+
+Gerekenler: Windows 10 (1809) ya da 11, 64 bit; model için yaklaşık 3 GB boş alan. Ekran kartı yoksa işlemcide çalışır ama yavaştır.
+
+Dosyayı doğrulamak için PowerShell'de çalıştır ve çıkan özeti sürüm sayfasındakiyle karşılaştır:
+
+```powershell
+Get-FileHash .\AktenakKagan-0.1.0-kurulum.exe -Algorithm SHA256
+```
+
+## Lisans
+
+Uygulama ücretsizdir ve ticari olmayan kullanım içindir: [PolyForm Noncommercial 1.0.0](LICENSE.md). Yıldırım modeli CC BY-NC 4.0. Bu depoda yalnız kurulum dosyası var, kaynak kodu şimdilik kapalı. Kullanılan açık kaynak bileşenlerin lisansları uygulamayla birlikte kurulur.
+
+---
+
+## English
+
+Aktenak Kağan is a Turkish AI assistant for Windows that runs on your own computer. No account; chats and notes stay on your PC. It searches a notes folder you choose, asks before it moves a file to the recycle bin, and can search the web. The interface is Turkish only for now.
+
+0.1.0 is a trial release, tested so far on a single PC with an NVIDIA card. The installer is not code-signed, so Windows may show an "unknown publisher" warning: compare the SHA-256 on the [release page](https://github.com/Aktenak/kagan/releases/latest) first. Free for noncommercial use under [PolyForm Noncommercial 1.0.0](LICENSE.md). This repository only hosts the installer; the source code is closed for now.
