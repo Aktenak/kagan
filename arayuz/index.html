@@ -73,7 +73,7 @@
     <label class="alan">Sana nasıl hitap edeyim?<input id="k-ad" type="text" maxlength="40" autocomplete="off" required></label>
     <div class="alan">Not klasörün <small>İsteğe bağlı. Kağan yalnız bu klasördeki notları okuyabilir.</small>
       <span class="yan-yana"><span id="k-klasor" class="deger">Seçilmedi</span><button type="button" class="dugme" id="k-klasor-sec">Klasör seç</button></span></div>
-    <p class="not">Sohbetlerin ve notların bu bilgisayarda kalır. Web'de arama yapılırsa yalnız arama sorgusu DuckDuckGo'ya gider; mesajında bağlantı verirsen o sayfa açılıp okunur. Dosya silmeden önce her zaman sana sorulur.</p>
+    <p class="not">Sohbetlerin ve notların bu bilgisayarda kalır. Web'de arama yapılırsa yalnız arama sorgusu DuckDuckGo'ya gider; mesajında bağlantı verirsen o sayfa açılıp okunur. Yeni sürüm çıktı mı diye günde bir kez GitHub'a bakılır; Ayarlar'dan kapatabilirsin. Dosya silmeden önce her zaman sana sorulur.</p>
     <p class="hata" id="k-hata" role="alert"></p>
     <button class="dugme ana" type="submit">Devam</button>
   </form>
@@ -95,6 +95,7 @@
         <div class="ayar"><label for="a-mod">Konuşma üslubu<small>Kâhya sana "efendim" diye hitap eder.</small></label><select id="a-mod"><option value="normal">Normal</option><option value="kahya">Kâhya</option></select></div>
         <div class="ayar"><label for="a-bosta">Modeli bellekten çıkar<small>Kullanılmayınca RAM ve ekran kartı boşalır. Yazmaya başlayınca model geri açılır, sohbet kaybolmaz.</small></label>
           <select id="a-bosta"><option value="5">5 dakika sonra</option><option value="10">10 dakika sonra</option><option value="30">30 dakika sonra</option><option value="60">1 saat sonra</option><option value="0">Hiçbir zaman</option></select></div>
+        <label class="ayar tik"><span>Yeni sürüm çıkınca haber ver<small>Açılışta, günde en çok bir kez GitHub'a bakılır. Kendiliğinden bir şey indirilmez.</small></span><input type="checkbox" id="a-surum-bak"></label>
         <p class="not" id="a-surum"></p>
       </section>
       <section id="b-modeller" role="tabpanel" aria-labelledby="t-modeller" hidden>

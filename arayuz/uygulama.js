@@ -338,6 +338,7 @@ function dipnot() {
   const s = durum && durum.model.secim, b = s && s.tur === 'bulut';
   $('dipnot').textContent = (b ? 'Bulut modeli: yazdıkların servise gider.' : 'Kağan yanılabilir. Önemli bilgiyi doğrula.') + (secili && sonDoluluk >= .25 ? ' Sohbet belleği %' + Math.round(sonDoluluk * 100) + ' dolu.' : '');
 }
+let indirildi = false;  // sürüm sayfası bu açılışta açıldı: satır kapanır, kurulmadıysa sonraki açılışta yine çıkar
 function serit() {
   if (!durum) return;
   const m = durum.model, i = durum.indirme, iniyor = ['iniyor', 'dogrulaniyor'].includes(i.durum); let metin = '', dugmeler = [], kotu = false;
@@ -350,6 +351,7 @@ function serit() {
   else {
     const u = m.gpu === false ? 'Model işlemcide çalışıyor, yanıtlar yavaş gelir.' : m.arac === false ? 'Bu model araç kullanamıyor: notlarda ve web\'de arama yapamaz.' : '';
     if (u && kapananUyari !== m.ad + u) { metin = u; dugmeler = [ikonDugme('carpi', 'Uyarıyı kapat', () => { kapananUyari = m.ad + u; serit(); })]; }
+    else if (durum.yeni_surum && !indirildi) { metin = 'Kağan ' + durum.yeni_surum + ' çıktı'; dugmeler = [dugmeYap('dugme', () => { indirildi = true; serit(); dene(() => api('ac', {tur: 'web', yol: 'https://github.com/Aktenak/kagan/releases/latest'})); }, 'İndir'), dugmeYap('dugme', () => dene(async () => { await api('ayar', {surum_atla: true}); durumGetir(); }), 'Sonra')]; }
   }
   const imza = metin + dugmeler.length; if ($('serit').dataset.imza === imza) return;
   $('serit').dataset.imza = imza; $('serit').hidden = !metin; $('serit').classList.toggle('kotu', kotu);
@@ -435,7 +437,7 @@ async function ayarCiz(listeler) {
   const a = durum.ayar;
   if (document.activeElement !== $('a-ad')) $('a-ad').value = a.ad || '';
   $('a-klasor').textContent = $('k-klasor').textContent = a.not_klasoru || 'Seçilmedi'; $('a-klasor-kaldir').hidden = !a.not_klasoru;
-  $('a-mod').value = a.mod; $('a-bosta').value = String(a.bosta_dk); $('a-gorunum').value = temaOku(); $('bl-notlar').checked = a.bulut_notlar; $('a-surum').textContent = 'Aktenak Kağan ' + durum.surum;
+  $('a-mod').value = a.mod; $('a-bosta').value = String(a.bosta_dk); $('a-gorunum').value = temaOku(); $('bl-notlar').checked = a.bulut_notlar; $('a-surum-bak').checked = a.surum_bak; $('a-surum').textContent = 'Aktenak Kağan ' + durum.surum;
   if (listeler && !$('b-modeller').hidden) modellerCiz();
   if (listeler && !$('b-bulut').hidden) bulutCiz();
 }
@@ -443,7 +445,7 @@ $('a-gorunum').append(...[['sistem', 'Sistem'], ['koyu', 'Koyu'], ['acik', 'Aç�
 $('a-gorunum').onchange = () => { dep.yaz('gorunum', $('a-gorunum').value); temaUygula(); };
 const ayarYaz = async (g) => { const t = await hataya(() => api('ayar', g)); await durumGetir(); ayarCiz(); return t; };
 $('ad-form').onsubmit = async (e) => { e.preventDefault(); if (await ayarYaz({ad: $('a-ad').value})) bildir('Kaydedildi.'); };
-$('a-mod').onchange = () => ayarYaz({mod: $('a-mod').value}); $('a-bosta').onchange = () => ayarYaz({bosta_dk: Number($('a-bosta').value)}); $('bl-notlar').onchange = () => ayarYaz({bulut_notlar: $('bl-notlar').checked});
+$('a-mod').onchange = () => ayarYaz({mod: $('a-mod').value}); $('a-bosta').onchange = () => ayarYaz({bosta_dk: Number($('a-bosta').value)}); $('a-surum-bak').onchange = () => ayarYaz({surum_bak: $('a-surum-bak').checked}); $('bl-notlar').onchange = () => ayarYaz({bulut_notlar: $('bl-notlar').checked});
 const klasorSec = async (hataId, yol) => { $(hataId).textContent = ''; try { await api(yol, {}); } catch (e) { $(hataId).textContent = e.message; } await durumGetir(); ayarCiz(); };
 $('a-klasor-sec').onclick = () => klasorSec('ay-hata', 'klasor_sec'); $('a-klasor-kaldir').onclick = () => klasorSec('ay-hata', 'klasor_kaldir'); $('k-klasor-sec').onclick = () => klasorSec('k-hata', 'klasor_sec');
 

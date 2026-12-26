@@ -344,7 +344,7 @@ def test_ilk_kurulum_ve_ayar():
     u = yeni()
     s = ac(u)
     d = istek(s, "/api/uygulama/durum")[1]
-    assert d["ayar"] == {"ad": None, "not_klasoru": None, "mod": "normal", "bosta_dk": 10, "bulut_notlar": False} and d["model"] == {"durum": "yok"}
+    assert d["ayar"] == {"ad": None, "not_klasoru": None, "mod": "normal", "bosta_dk": 10, "bulut_notlar": False, "surum_bak": True} and d["model"] == {"durum": "yok"}
     for kotu in ("", "  ", "a" * 41, 5, None, "a\x00b"):
         assert istek(s, "/api/uygulama/ayar", {"ad": kotu})[0] == 400, kotu
     assert istek(s, "/api/uygulama/ayar", {"ad": " Ayşe\nYılmaz "})[0] == 200
@@ -354,6 +354,59 @@ def test_ilk_kurulum_ve_ayar():
     s.shutdown()
     u.ayar_yolu.write_text("{bozuk", encoding="utf-8")
     assert uygulama.Uygulama(u.veri).ayar == {} and (u.veri / "ayarlar.bozuk.json").read_text(encoding="utf-8") == "{bozuk"
+
+
+def test_yeni_surum():
+    assert uygulama.surum_no("v0.3.10") > uygulama.surum_no("0.3.9") > uygulama.surum_no("0.3.9-beta") == uygulama.surum_no(None) == ()
+    istek, yanit = [], {"kod": 200, "govde": b'{"tag_name": "v0.99.0"}'}
+
+    class SahteGitHub(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            istek.append(dict(self.headers))
+            self.send_response(yanit["kod"])
+            self.end_headers()
+            self.wfile.write(yanit["govde"])
+
+    s, eski = sunucu(SahteGitHub), uygulama.SON_SURUM
+    uygulama.SON_SURUM = f"http://127.0.0.1:{s.server_port}/"
+    try:
+        u = uygulama.Uygulama(TMP / "surum")
+        u.surume_bak()
+        assert not istek, "ilk kurulum bitmeden bağlanmaz"
+        u.ayar_yaz(ad="Deneme Kişisi")
+        u.surume_bak()
+        assert len(istek) == 1 and u.get_durum({})[1]["yeni_surum"] == "0.99.0"
+        assert "Deneme" not in str(istek) and istek[0]["User-Agent"] == "AktenakKagan"
+        u.surume_bak()
+        assert len(istek) == 1, "günde bir kez"
+        u.post_ayar({"surum_atla": True})
+        assert u.yeni_surum() is None
+        dun = lambda: u.ayar_yaz(surum_bakilan=time.time() - 90000)
+        yanit["govde"] = b'{"tag_name": "v0.100.0"}'
+        dun()
+        u.surume_bak()
+        assert u.yeni_surum() == "0.100.0", "atlanan sürümden sonraki yine bildirilir"
+        for kod, govde in ((200, b"bozuk"), (200, b"[]"), (200, b"{}"), (200, b'{"tag_name": "<b>"}'), (403, b""), (500, b"")):
+            yanit.update(kod=kod, govde=govde)
+            dun()
+            u.surume_bak()
+            assert u.yeni_surum() == "0.100.0", govde
+        n = len(istek)
+        u.post_ayar({"surum_bak": False})
+        dun()
+        u.surume_bak()
+        assert len(istek) == n and u.yeni_surum() is None and u.get_durum({})[1]["ayar"]["surum_bak"] is False
+        u.post_ayar({"surum_bak": True})
+        s.shutdown()
+        s.server_close()
+        u.surume_bak()  # bağlantı yok: sessizce geçer
+        u.ayar_yaz(surum_son=uygulama.SURUM)
+        assert u.yeni_surum() is None, "kurulu sürüm bildirilmez"
+    finally:
+        uygulama.SON_SURUM = eski
 
 
 def test_klasor_sorunu():
@@ -1005,10 +1058,10 @@ def test_eski_sohbet_aktarma():
 
 def test_kisisel_iz_yok():
     """Pakete giren kaynaklarda sahibin adı, yolu, sunucusu ya da adresi geçmez (karakter.yaml pakete kırpılarak girer)."""
-    iz = re.compile(r"aktenak\.tech|C:[/\\]+Users", re.IGNORECASE)
+    iz = re.compile(r"\barda\b|ardaos|avenox|aktenak\.tech|C:[/\\]+Users|100\.(?:93|122)\.\d", re.IGNORECASE)
     for ad in ("uygulama", "uygulama_araclar", "uygulama_sayfa", "akis", "bulut", "sohbetler", "model_yonetimi", "kagan_terminal", "konsol", "dosya_araclari", "web", "harness", "policy", "brifing", "mcp_istemci"):
         assert not iz.search((KOK / f"{ad}.py").read_text(encoding="utf-8")), ad
-    for ad in ("uygulama_politika.yaml", "terminal_politika.yaml", "karakter.yaml", *(f"arayuz/{y.name}" for y in (KOK / "arayuz").iterdir())):
+    for ad in ("uygulama_politika.yaml", "terminal_politika.yaml", "politika.yaml", "karakter.yaml", *(f"arayuz/{y.name}" for y in (KOK / "arayuz").iterdir())):
         assert not iz.search((KOK / ad).read_text(encoding="utf-8")), ad
 
 

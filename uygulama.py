@@ -1,6 +1,7 @@
 """Aktenak Kağan masaüstü uygulaması: kendi penceresi, ilk kurulum, model seçimi, sohbet.
 Kullanım: python uygulama.py   (veri klasörü: %LOCALAPPDATA%\\Aktenak Kagan ya da KAGAN_VERI)"""
 import ctypes
+import http.client
 import json
 import os
 import queue
@@ -9,6 +10,7 @@ import secrets
 import sys
 import threading
 import time
+import urllib.request
 import webbrowser
 from functools import partial
 from pathlib import Path
@@ -26,7 +28,8 @@ from policy import KOK, Politika
 from sohbetler import Depo, baslik_yap
 from uygulama_araclar import cop_kutusuna_tasi, mesajdaki_adresler, not_oku, web_ara, web_oku
 
-SURUM = "0.3.2"
+SURUM = "0.3.3"
+SON_SURUM = "https://api.github.com/repos/Aktenak/kagan/releases/latest"
 KAPI = 47821  # sohbet geçmişi tarayıcı deposunda adrese bağlı durur: kapı elden geldiğince sabit
 YILDIRIM_ORNEKLEME = {"temperature": 0.6, "top_p": 0.95, "top_k": 20}  # eval_calistir.py ile aynı: ölçülen ayar
 # v0.9 konuşmada Kağan ve Gemma adı geçince tabanın adını kendi adı sanıyordu. v0.8b'ye eklenmez: orada gerek yok, yanıtı bozdu.
@@ -43,6 +46,12 @@ ARACSIZ = "\nBu sohbette araç yok: dosyaya, web'e ve saate erişemezsin; gereki
 
 def veri_klasoru() -> Path:
     return Path(os.environ.get("KAGAN_VERI") or Path(os.environ["LOCALAPPDATA"]) / "Aktenak Kagan")
+
+
+def surum_no(ad):
+    """'v0.3.10' -> (0, 3, 10); sürüm numarası değilse boş demet (her sürümden küçük)."""
+    m = re.fullmatch(r"v?([0-9]{1,6})\.([0-9]{1,6})\.([0-9]{1,6})", ad) if isinstance(ad, str) else None
+    return tuple(map(int, m.groups())) if m else ()
 
 
 def ad_temizle(ad):
@@ -382,6 +391,25 @@ class Uygulama:
         if isinstance(s, dict) and s.get("tur") in ("gguf", "uc", "bulut"):
             self.model_ac(s, kaydet=False)
 
+    def surume_bak(self):
+        """Günde en çok bir kez GitHub'daki son sürüm numarasını öğrenir. Uygulamadan hiçbir veri gitmez; hata sessizce geçilir."""
+        son = self.ayar.get("surum_bakilan")
+        if self.ayar.get("surum_bak") is False or not self.ayar.get("ad") or (isinstance(son, (int, float)) and 0 <= time.time() - son < 86400):
+            return
+        try:
+            self.ayar_yaz(surum_bakilan=int(time.time()))
+            with urllib.request.urlopen(urllib.request.Request(SON_SURUM, headers=my.ISTEMCI_ADI), timeout=10) as y:
+                no = surum_no(json.loads(y.read(1 << 20))["tag_name"])
+            if no:
+                self.ayar_yaz(surum_son=".".join(map(str, no)))
+        except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException):
+            pass
+
+    def yeni_surum(self):
+        """Bildirilecek sürüm ya da None."""
+        son = self.ayar.get("surum_son")
+        return son if self.ayar.get("surum_bak") is not False and son != self.ayar.get("surum_atla") and surum_no(son) > surum_no(SURUM) else None
+
     def kapat(self):
         self._kapaniyor.set()
         self.motor.bitti = True
@@ -403,8 +431,8 @@ class Uygulama:
         m = self.model
         if m["durum"] == "hazir" and m["secim"]["tur"] == "gguf" and not self.motor.calisiyor():
             m = self.model = {**m, "durum": "uykuda"}  # motor çöktü: sonraki mesajda kendiliğinden yeniden açılır
-        return 200, {"surum": SURUM, "ayar": {k: self.ayar.get(k) for k in ("ad", "not_klasoru")} | {
-                         "mod": self.ayar.get("mod", "normal"), "bosta_dk": self.ayar.get("bosta_dk", BOSTA_DK), "bulut_notlar": self.ayar.get("bulut_notlar") is True},
+        return 200, {"surum": SURUM, "yeni_surum": self.yeni_surum(), "ayar": {k: self.ayar.get(k) for k in ("ad", "not_klasoru")} | {
+                         "mod": self.ayar.get("mod", "normal"), "bosta_dk": self.ayar.get("bosta_dk", BOSTA_DK), "bulut_notlar": self.ayar.get("bulut_notlar") is True, "surum_bak": self.ayar.get("surum_bak") is not False},
                      "model": m, "indirme": self.indirici.durum, "mesgul": self.oturum.kilit.locked()}
 
     def _bilgi(self, ad, boyut):
@@ -443,6 +471,10 @@ class Uygulama:
             yeni["mod"] = g["mod"]
         if "bulut_notlar" in g:
             yeni["bulut_notlar"] = g["bulut_notlar"] is True
+        if "surum_bak" in g:
+            self.ayar_yaz(surum_bak=g["surum_bak"] is True)
+        if g.get("surum_atla") is True:
+            self.ayar_yaz(surum_atla=self.ayar.get("surum_son"))
         if "bosta_dk" in g:
             if type(g["bosta_dk"]) is not int or not 0 <= g["bosta_dk"] <= 240:
                 raise ValueError("Süre 0 ile 240 dakika arasında olmalı.")
@@ -871,6 +903,7 @@ def main():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     u.pencere = webview.create_window(web.UYGULAMA_ADI, f"http://127.0.0.1:{srv.server_port}/?t={jeton}", width=1180, height=780, min_size=(420, 520))
     u.acilis()
+    threading.Thread(target=u.surume_bak, daemon=True).start()
     try:
         webview.start(gui="edgechromium", private_mode=False, storage_path=str(u.veri / "pencere"))
     finally:
