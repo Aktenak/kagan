@@ -8,19 +8,20 @@
 
 Hesap yok; yerel modelle sohbetler ve notlar bilgisayarında kalır.
 
-**[Son sürümü indir](https://github.com/Aktenak/kagan/releases/latest)** · [Tanıtım sayfası](https://aktenak.tech/projeler/kagan/) · [Sürüm notları](https://github.com/Aktenak/kagan/releases/tag/v0.2.1) · [English](#english)
+**[Son sürümü indir](https://github.com/Aktenak/kagan/releases/latest)** · [Tanıtım sayfası](https://aktenak.tech/projeler/kagan/) · [Sürüm notları](https://github.com/Aktenak/kagan/releases/tag/v0.3.0) · [English](#english)
 
 <img src="gorsel/ekran.png" width="820" alt="Kağan penceresi: solda sohbet listesi, ortada notlarda arama yapan bir sohbet ve yanıtın altında kaynak not.">
 
 </div>
 
-> 0.2.1 bir deneme sürümüdür. Şimdilik yalnız NVIDIA ekran kartlı tek bir bilgisayarda denendi. Sorun yaşarsan [Issues](https://github.com/Aktenak/kagan/issues) bölümüne yaz.
+> 0.3.0 bir deneme sürümüdür. Şimdilik yalnız NVIDIA ekran kartlı tek bir bilgisayarda denendi. Sorun yaşarsan [Issues](https://github.com/Aktenak/kagan/issues) bölümüne yaz.
 
 ## Neler yapar
 
 - Yanıt yazıldıkça görünür; istediğin an durdurur, mesajını düzenler ya da yanıtı yeniden üretirsin.
 - Sohbetlerin saklanır, içlerinde arama yaparsın ve kaldığın yerden sürdürürsün.
 - Modelin bilgisayarına uygun olup olmadığını ve ölçülen hızını gösterir. Boşta kalan model bellekten çıkar, yazmaya başlayınca geri gelir.
+- Terminalde bir proje klasöründe `kagan` yazınca o klasördeki dosyaları listeler, arar, okur ve sorunu yanıtlar. Dosya değiştirmez, komut çalıştırmaz, `.env` ve anahtar dosyalarını okumaz.
 - "Notlarımda ara" dediğinde seçtiğin not klasöründe arar, notu okur ve yanıtında kullanır.
 - Bir dosyayı silmeden önce onay kartı gösterir; onaylarsan dosya çöp kutusuna gider.
 - "Web'de ara" düğmesi açıkken gönderdiğin mesaj için kesin arama yapar; yalnız arama sorgusu DuckDuckGo'ya gider.
@@ -30,16 +31,17 @@ Hesap yok; yerel modelle sohbetler ve notlar bilgisayarında kalır.
 
 ## Kurulum
 
-1. [Son sürümden](https://github.com/Aktenak/kagan/releases/latest) `AktenakKagan-0.2.1-kurulum.exe` dosyasını indir ve çalıştır. Yönetici izni gerekmez.
+1. [Son sürümden](https://github.com/Aktenak/kagan/releases/latest) `AktenakKagan-0.3.0-kurulum.exe` dosyasını indir ve çalıştır. Yönetici izni gerekmez.
 2. Dosya imzalı değil. Windows "bilinmeyen yayıncı" uyarısı gösterirse önce aşağıdaki özeti karşılaştır, sonra **Ek bilgi → Yine de çalıştır** de.
 3. İlk açılışta adını, istersen not klasörünü ve modeli seç. Yıldırım yaklaşık 2,7 GB iner.
+4. Terminalde kullanmak için kurulumdaki `kagan` kutusunu açık bırak, sonra yeni bir terminalde proje klasörüne gidip `kagan` yaz.
 
 Gerekenler: Windows 10 (1809) ya da 11, 64 bit; model için yaklaşık 3 GB boş alan. Ekran kartı yoksa işlemcide çalışır ama yavaştır.
 
 Dosyayı doğrulamak için PowerShell'de çalıştır ve çıkan özeti sürüm sayfasındakiyle karşılaştır:
 
 ```powershell
-Get-FileHash .\AktenakKagan-0.2.1-kurulum.exe -Algorithm SHA256
+Get-FileHash .\AktenakKagan-0.3.0-kurulum.exe -Algorithm SHA256
 ```
 
 ## Lisans
@@ -50,6 +52,6 @@ Uygulama ücretsizdir ve ticari olmayan kullanım içindir: [PolyForm Noncommerc
 
 ## English
 
-Aktenak Kağan is a Turkish AI assistant for Windows that runs on your own computer. No account; with a local model, chats and notes stay on your PC. You can optionally connect a cloud model with your own API key, in which case your messages go to that provider. It searches a notes folder you choose, asks before it moves a file to the recycle bin, can search the web, and reads a page when you put its link in your message. The interface is Turkish only for now.
+Aktenak Kağan is a Turkish AI assistant for Windows that runs on your own computer. No account; with a local model, chats and notes stay on your PC. You can optionally connect a cloud model with your own API key, in which case your messages go to that provider. It searches a notes folder you choose, asks before it moves a file to the recycle bin, can search the web, and reads a page when you put its link in your message. The `kagan` terminal command answers questions about the folder you open it in; it only reads files. The interface is Turkish only for now.
 
-0.2.1 is a trial release, tested so far on a single PC with an NVIDIA card. The installer is not code-signed, so Windows may show an "unknown publisher" warning: compare the SHA-256 on the [release page](https://github.com/Aktenak/kagan/releases/latest) first. Free for noncommercial use under [PolyForm Noncommercial 1.0.0](LICENSE.md). This repository only hosts the installer; the source code is closed for now.
+0.3.0 is a trial release, tested so far on a single PC with an NVIDIA card. The installer is not code-signed, so Windows may show an "unknown publisher" warning: compare the SHA-256 on the [release page](https://github.com/Aktenak/kagan/releases/latest) first. Free for noncommercial use under [PolyForm Noncommercial 1.0.0](LICENSE.md). This repository only hosts the installer; the source code is closed for now.
