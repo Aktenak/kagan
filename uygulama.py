@@ -26,7 +26,7 @@ from policy import KOK, Politika
 from sohbetler import Depo, baslik_yap
 from uygulama_araclar import cop_kutusuna_tasi, mesajdaki_adresler, not_oku, web_ara, web_oku
 
-SURUM = "0.3.1"
+SURUM = "0.3.2"
 KAPI = 47821  # sohbet geçmişi tarayıcı deposunda adrese bağlı durur: kapı elden geldiğince sabit
 YILDIRIM_ORNEKLEME = {"temperature": 0.6, "top_p": 0.95, "top_k": 20}  # eval_calistir.py ile aynı: ölçülen ayar
 # v0.9 konuşmada Kağan ve Gemma adı geçince tabanın adını kendi adı sanıyordu. v0.8b'ye eklenmez: orada gerek yok, yanıtı bozdu.

@@ -32,8 +32,10 @@ Name: "terminal"; Description: "Terminalde ""kagan"" komutunu kullan (kullanıc�
 [InstallDelete]
 Type: filesandordirs; Name: "{app}\_internal"
 
+; Programlar en son yazılır: kurulum bitmeden açılabilecek yarım bir Kağan olmaz (bkz. PrepareToInstall).
 [Files]
-Source: "cikti\uygulama\Aktenak Kagan\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+Source: "cikti\uygulama\Aktenak Kagan\*"; DestDir: "{app}"; Excludes: "\*.exe"; Flags: ignoreversion recursesubdirs
+Source: "cikti\uygulama\Aktenak Kagan\*.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Aktenak Kağan"; Filename: "{app}\Aktenak Kagan.exe"; AppUserModelID: "Aktenak.Kagan"
@@ -71,6 +73,20 @@ begin
   if (CompareText(Yeni, Eski) <> 0) and (CompareText(Yeni, Eski + ';') <> 0) then
     if not RegWriteExpandStringValue(HKCU, 'Environment', 'Path', Yeni) then
       Log('PATH yazılamadı');
+end;
+
+function Sil(Ad: String): Boolean;
+begin
+  Ad := ExpandConstant('{app}\') + Ad;
+  Result := not FileExists(Ad) or DeleteFile(Ad);
+end;
+
+{ _internal silinmeden önce eski programlar kalkar. Açık ya da açılmakta olan program silinemez; o zaman kurulum başlamaz. }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if CheckForMutexes('{#SetupSetting("AppMutex")}') or not Sil('Aktenak Kagan.exe') or not Sil('kagan.exe') then
+    Result := 'Kağan şu an açık. Kağan pencerelerini ve terminaldeki kagan komutunu kapatıp kurulumu yeniden başlatın.';
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
