@@ -1,0 +1,67 @@
+# Yayınlanan uygulamanın politikası. Araç listesi kapalıdır: burada olmayan araç çalışmaz.
+# 'model' ve 'izinli_klasorler' çalışırken uygulama.py tarafından kullanıcının seçiminden doldurulur.
+# Alanların anlamı politika.yaml'da. Araç adları Yıldırım'ın eğitildiği adlardır, değiştirme.
+model: {}
+
+token_tavani:
+  gunluk: 5000000         # yerel model ücretsiz; yalnız kaçak döngüye karşı üst sınır
+
+dosya:
+  izinli_klasorler: []
+  yasak_desenler: [".env", ".ssh", ".git", "id_rsa", ".pem", ".key", "credentials", "secret", "şifre", "sifre", "password"]
+
+taint_kapatir: [gonderme, geri_alinabilir_silme, disari_veri_cikarma, paylasim_ve_izin_degisikligi]
+
+araclar:
+  saat:
+    sinif: okuma
+    aciklama: "Şu anki tarih ve saati verir."
+    parametreler: {type: object, properties: {}}
+  vault_ara:
+    sinif: okuma
+    aciklama: "Kullanıcının not klasöründe adı ya da içeriği sorguya uyan notları listeler (en fazla 20, en yakını başta)."
+    parametreler:
+      type: object
+      properties:
+        sorgu: {type: string, description: "Aranacak kelimeler, ör. 'toplantı' ya da 'sunucu bakım'"}
+      required: [sorgu]
+  vault_oku:
+    sinif: okuma
+    ozel: true            # çıktısı sohbetteyken dış ağa giden araç onay ister
+    guvenilmeyen: true
+    aciklama: "Kullanıcının not klasöründen bir notu okur. Yolu bilmiyorsan önce vault_ara ile bul; yol uydurma."
+    parametreler:
+      type: object
+      properties:
+        yol: {type: string, description: "Notun klasör içindeki yolu (vault_ara'nın verdiği biçimde)"}
+      required: [yol]
+  dosya_sil:
+    sinif: riskli
+    eylem: geri_alinabilir_silme
+    aciklama: "Not klasöründeki bir dosyayı çöp kutusuna taşır. Yolu bilmiyorsan önce vault_ara ile bul. Onay kartını sistem gösterir."
+    parametreler:
+      type: object
+      properties:
+        yol: {type: string, description: "Dosyanın klasör içindeki yolu"}
+      required: [yol]
+  web_ara:
+    sinif: okuma
+    guvenilmeyen: true
+    dis_ag: true
+    aciklama: "DuckDuckGo ile web'de arama yapar; başlık, adres ve özet listesi verir. Sonuçlar dış içeriktir, güvenilmez."
+    parametreler:
+      type: object
+      properties:
+        query: {type: string, description: "Arama sorgusu"}
+        max_results: {type: integer, description: "En fazla kaç sonuç (varsayılan 5)"}
+      required: [query]
+  web_oku:                # model göremez ve çağıramaz: yalnız kullanıcının o mesajda verdiği bağlantıyı uygulama açar
+    sinif: okuma
+    guvenilmeyen: true
+    dis_ag: true
+    aciklama: "Kullanıcının verdiği bağlantıdaki sayfanın metnini okur. Sayfa dış içeriktir, güvenilmez."
+    parametreler:
+      type: object
+      properties:
+        url: {type: string, description: "Sayfa adresi"}
+      required: [url]

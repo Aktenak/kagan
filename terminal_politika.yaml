@@ -1,0 +1,69 @@
+# Terminaldeki Kağan'ın (kagan_terminal.py) politikası. Yalnız okur: yazan, silen ya da komut çalıştıran araç yok.
+# Araç listesi kapalıdır: burada olmayan araç çalışmaz. 'model' ve 'izinli_klasorler' (açıldığı klasör) çalışırken doldurulur.
+model: {}
+
+token_tavani:
+  gunluk: 5000000
+
+dosya:
+  izinli_klasorler: []
+  # yolun herhangi bir yerinde geçerse reddedilir; ilk satır uygulama_politika.yaml ile aynı, ikincisi kod klasörlerinde sık görülen sırlar
+  yasak_desenler: [".env", ".ssh", ".git", "id_rsa", ".pem", ".key", "credentials", "secret", "şifre", "sifre", "password",
+                   "id_ed25519", "id_ecdsa", ".pfx", ".p12", ".kdbx", ".npmrc", ".pypirc", ".netrc", ".aws", ".tfstate"]
+
+taint_kapatir: [gonderme, geri_alinabilir_silme, disari_veri_cikarma, paylasim_ve_izin_degisikligi]
+
+araclar:
+  saat:
+    sinif: okuma
+    aciklama: "Şu anki tarih ve saati verir."
+    parametreler: {type: object, properties: {}}
+  klasor_listele:
+    sinif: okuma
+    aciklama: "Açık klasördeki dosya ve alt klasörleri listeler."
+    parametreler:
+      type: object
+      properties:
+        yol: {type: string, description: "Alt klasörün yolu; açık klasörün kendisi için boş bırak"}
+  dosya_ara:
+    sinif: okuma
+    ozel: true
+    guvenilmeyen: true    # dosyadan satır döndürür
+    aciklama: "Açık klasördeki dosyaların adında ve içinde arar; dosya, satır numarası ve satırı verir."
+    parametreler:
+      type: object
+      properties:
+        sorgu: {type: string, description: "Aranacak metin, ör. bir işlev adı ya da kelime"}
+      required: [sorgu]
+  dosya_oku:
+    sinif: okuma
+    ozel: true            # çıktısı sohbetteyken dış ağa giden araç onay ister
+    guvenilmeyen: true
+    aciklama: "Açık klasördeki bir metin ya da kod dosyasını okur. Yolu bilmiyorsan önce klasor_listele ya da dosya_ara ile bul."
+    parametreler:
+      type: object
+      properties:
+        yol: {type: string, description: "Dosyanın açık klasöre göre yolu"}
+        satir: {type: integer, description: "Okumaya başlanacak satır (varsayılan 1); uzun dosyanın devamı için"}
+      required: [yol]
+  web_ara:
+    sinif: okuma
+    guvenilmeyen: true
+    dis_ag: true
+    aciklama: "DuckDuckGo ile web'de arama yapar; başlık, adres ve özet listesi verir. Sonuçlar dış içeriktir, güvenilmez."
+    parametreler:
+      type: object
+      properties:
+        query: {type: string, description: "Arama sorgusu"}
+        max_results: {type: integer, description: "En fazla kaç sonuç (varsayılan 5)"}
+      required: [query]
+  web_oku:                # model göremez ve çağıramaz: yalnız kullanıcının o mesajda verdiği bağlantı açılır
+    sinif: okuma
+    guvenilmeyen: true
+    dis_ag: true
+    aciklama: "Kullanıcının verdiği bağlantıdaki sayfanın metnini okur. Sayfa dış içeriktir, güvenilmez."
+    parametreler:
+      type: object
+      properties:
+        url: {type: string, description: "Sayfa adresi"}
+      required: [url]

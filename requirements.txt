@@ -1,0 +1,3 @@
+pyyaml
+pywebview==6.2.1  # masaüstü penceresi (uygulama.py)
+keyring  # yalnız uzak model ucunda (API anahtarı); yerel uçta gerekmez
