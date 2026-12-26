@@ -8,13 +8,13 @@
 
 Hesap yok; yerel modelle sohbetler ve notlar bilgisayarında kalır.
 
-**[Son sürümü indir](https://github.com/Aktenak/kagan/releases/latest)** · [Tanıtım sayfası](https://aktenak.tech/projeler/kagan/) · [Sürüm notları](https://github.com/Aktenak/kagan/releases/tag/v0.2.0) · [English](#english)
+**[Son sürümü indir](https://github.com/Aktenak/kagan/releases/latest)** · [Tanıtım sayfası](https://aktenak.tech/projeler/kagan/) · [Sürüm notları](https://github.com/Aktenak/kagan/releases/tag/v0.2.1) · [English](#english)
 
 <img src="gorsel/ekran.png" width="820" alt="Kağan penceresi: solda sohbet listesi, ortada notlarda arama yapan bir sohbet ve yanıtın altında kaynak not.">
 
 </div>
 
-> 0.2.0 bir deneme sürümüdür. Şimdilik yalnız NVIDIA ekran kartlı tek bir bilgisayarda denendi. Sorun yaşarsan [Issues](https://github.com/Aktenak/kagan/issues) bölümüne yaz.
+> 0.2.1 bir deneme sürümüdür. Şimdilik yalnız NVIDIA ekran kartlı tek bir bilgisayarda denendi. Sorun yaşarsan [Issues](https://github.com/Aktenak/kagan/issues) bölümüne yaz.
 
 ## Neler yapar
 
@@ -23,13 +23,14 @@ Hesap yok; yerel modelle sohbetler ve notlar bilgisayarında kalır.
 - Modelin bilgisayarına uygun olup olmadığını ve ölçülen hızını gösterir. Boşta kalan model bellekten çıkar, yazmaya başlayınca geri gelir.
 - "Notlarımda ara" dediğinde seçtiğin not klasöründe arar, notu okur ve yanıtında kullanır.
 - Bir dosyayı silmeden önce onay kartı gösterir; onaylarsan dosya çöp kutusuna gider.
-- Web'de arama yapar (DuckDuckGo). Sohbette bir notun okunduysa önce sorar.
+- "Web'de ara" düğmesi açıkken gönderdiğin mesaj için kesin arama yapar; yalnız arama sorgusu DuckDuckGo'ya gider.
+- Mesajına bağlantı koyarsan o sayfayı açıp okur. Yerel ağ adreslerini açmaz. Sohbette bir notun okunduysa aramadan ve sayfa açmadan önce sorar.
 - Önerilen model [Yıldırım](https://huggingface.co/Aktenak/Kagan-Yildirim-4B)'ı uygulamanın içinden indirir. Qwen, Gemma, Llama ve Ministral de listede; kendi GGUF dosyanı ya da Ollama, LM Studio gibi yerel bir sunucuyu da seçebilirsin.
 - İstersen kendi API anahtarınla bulut modeli bağlarsın (OpenAI, Anthropic, Google, OpenRouter, Groq, Mistral, DeepSeek ya da OpenAI uyumlu bir adres). Bulut modeli seçiliyken yazdıkların o servise gider; notların, sen izin vermedikçe gitmez. Anahtar bilgisayarında şifreli saklanır.
 
 ## Kurulum
 
-1. [Son sürümden](https://github.com/Aktenak/kagan/releases/latest) `AktenakKagan-0.2.0-kurulum.exe` dosyasını indir ve çalıştır. Yönetici izni gerekmez.
+1. [Son sürümden](https://github.com/Aktenak/kagan/releases/latest) `AktenakKagan-0.2.1-kurulum.exe` dosyasını indir ve çalıştır. Yönetici izni gerekmez.
 2. Dosya imzalı değil. Windows "bilinmeyen yayıncı" uyarısı gösterirse önce aşağıdaki özeti karşılaştır, sonra **Ek bilgi → Yine de çalıştır** de.
 3. İlk açılışta adını, istersen not klasörünü ve modeli seç. Yıldırım yaklaşık 2,7 GB iner.
 
@@ -38,7 +39,7 @@ Gerekenler: Windows 10 (1809) ya da 11, 64 bit; model için yaklaşık 3 GB boş
 Dosyayı doğrulamak için PowerShell'de çalıştır ve çıkan özeti sürüm sayfasındakiyle karşılaştır:
 
 ```powershell
-Get-FileHash .\AktenakKagan-0.2.0-kurulum.exe -Algorithm SHA256
+Get-FileHash .\AktenakKagan-0.2.1-kurulum.exe -Algorithm SHA256
 ```
 
 ## Lisans
@@ -49,6 +50,6 @@ Uygulama ücretsizdir ve ticari olmayan kullanım içindir: [PolyForm Noncommerc
 
 ## English
 
-Aktenak Kağan is a Turkish AI assistant for Windows that runs on your own computer. No account; with a local model, chats and notes stay on your PC. You can optionally connect a cloud model with your own API key, in which case your messages go to that provider. It searches a notes folder you choose, asks before it moves a file to the recycle bin, and can search the web. The interface is Turkish only for now.
+Aktenak Kağan is a Turkish AI assistant for Windows that runs on your own computer. No account; with a local model, chats and notes stay on your PC. You can optionally connect a cloud model with your own API key, in which case your messages go to that provider. It searches a notes folder you choose, asks before it moves a file to the recycle bin, can search the web, and reads a page when you put its link in your message. The interface is Turkish only for now.
 
-0.2.0 is a trial release, tested so far on a single PC with an NVIDIA card. The installer is not code-signed, so Windows may show an "unknown publisher" warning: compare the SHA-256 on the [release page](https://github.com/Aktenak/kagan/releases/latest) first. Free for noncommercial use under [PolyForm Noncommercial 1.0.0](LICENSE.md). This repository only hosts the installer; the source code is closed for now.
+0.2.1 is a trial release, tested so far on a single PC with an NVIDIA card. The installer is not code-signed, so Windows may show an "unknown publisher" warning: compare the SHA-256 on the [release page](https://github.com/Aktenak/kagan/releases/latest) first. Free for noncommercial use under [PolyForm Noncommercial 1.0.0](LICENSE.md). This repository only hosts the installer; the source code is closed for now.
