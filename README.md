@@ -34,10 +34,10 @@ Hesap yok; yerel modelle sohbetler ve notlar bilgisayarında kalır.
 
 1. [Son sürümden](https://github.com/Aktenak/kagan/releases/latest) `AktenakKagan-0.3.3-kurulum.exe` dosyasını indir ve çalıştır. Yönetici izni gerekmez.
 2. Dosya imzalı değil. Windows "bilinmeyen yayıncı" uyarısı gösterirse önce aşağıdaki özeti karşılaştır, sonra **Ek bilgi → Yine de çalıştır** de.
-3. İlk açılışta adını, istersen not klasörünü ve modeli seç. Yıldırım yaklaşık 2,7 GB iner.
+3. İlk açılışta adını, istersen not klasörünü ve modeli seç. Yıldırım yaklaşık 5,3 GB iner.
 4. Terminalde kullanmak için kurulumdaki `kagan` kutusunu açık bırak, sonra yeni bir terminalde proje klasörüne gidip `kagan` yaz.
 
-Gerekenler: Windows 10 (1809) ya da 11, 64 bit; model için yaklaşık 3 GB boş alan. Ekran kartı yoksa işlemcide çalışır ama yavaştır.
+Gerekenler: Windows 10 (1809) ya da 11, 64 bit; model için yaklaşık 6,5 GB boş alan. Ekran kartı yoksa işlemcide çalışır ama yavaştır.
 
 Dosyayı doğrulamak için PowerShell'de çalıştır ve çıkan özeti sürüm sayfasındakiyle karşılaştır:
 
