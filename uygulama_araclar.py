@@ -11,6 +11,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlencode, urljoin, urlsplit, urlunsplit
 
+from policy import sade
+
 
 class _Sonuclar(HTMLParser):
     """lite.duckduckgo.com sonuç sayfası -> [{baslik, adres, ozet}]."""
@@ -227,6 +229,24 @@ def web_oku(url: str) -> dict:
         raise RuntimeError("Sayfada okunabilir metin bulunamadı; içerik yalnız tarayıcıda yükleniyor olabilir.")
     kesik = kesik or len(metin) > SAYFA_HARF
     return {"baslik": ad or urlsplit(url).hostname, "adres": url, "metin": metin[:SAYFA_HARF], **({"kesik": "Sayfa uzun ya da yavaş; yalnız bir kısmı okundu."} if kesik else {})}
+
+
+YIL = r"(?<!\d)(1\d{3}|20\d\d)(?!\d)"
+SORU_SOZU = re.compile(r"kim|hang|nere|nedi|neydi|zaman|yılı|yıll|sene|tarih|olan|için|göre")
+
+
+def donem_satirlari(metin: str, soru: str) -> list:
+    """Soruda tek yıl varsa sayfada o yılı kapsayan dönemlerin satırları ("Ad 1989-1994"): küçük model 1991'i bu aralıktan çıkaramıyor.
+    Sorudaki sözcükler sayfada yoksa boş: İzmit sorulunca İzmir'in listesi cevap sanılmasın."""
+    yillar, sayfa = set(re.findall(YIL, soru)), sade(metin)
+    if len(yillar) != 1 or not all(k[:5] in sayfa for k in re.findall(r"[^\W\d_]{4,}", sade(soru)) if not SORU_SOZU.match(k)):
+        return []
+    yil, satirlar, bulunan = int(yillar.pop()), metin.split("\n"), []
+    for i, s in enumerate(satirlar):
+        if len(s) <= 200 and any(int(a) <= yil <= int(b) for a, b in re.findall(YIL + r"(?=.{1,20}?" + YIL + ")", s)):
+            adsiz = i and not re.search(r"[^\W\d_]{3,}.*?\d{4}", s)  # Vikipedi tablosu: ad bir üst satırda
+            bulunan.append(f"{satirlar[i - 1][:100]} {s}" if adsiz else s)
+    return bulunan[:6]
 
 
 def not_oku(yol: str) -> str:

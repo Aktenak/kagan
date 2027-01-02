@@ -24,11 +24,11 @@ import model_yonetimi as my
 import uygulama_sayfa
 import web
 from harness import ARACLAR, Durduruldu, Gunluk, Harness, ModelHatasi, vault_ara
-from policy import KOK, Politika
+from policy import KOK, Politika, sade
 from sohbetler import Depo, baslik_yap
-from uygulama_araclar import cop_kutusuna_tasi, mesajdaki_adresler, not_oku, web_ara, web_oku
+from uygulama_araclar import YIL, cop_kutusuna_tasi, donem_satirlari, mesajdaki_adresler, not_oku, web_ara, web_oku
 
-SURUM = "0.3.3"
+SURUM = "0.3.4"
 SON_SURUM = "https://api.github.com/repos/Aktenak/kagan/releases/latest"
 KAPI = 47821  # sohbet geçmişi tarayıcı deposunda adrese bağlı durur: kapı elden geldiğince sabit
 YILDIRIM_ORNEKLEME = {"temperature": 0.6, "top_p": 0.95, "top_k": 20}  # eval_calistir.py ile aynı: ölçülen ayar
@@ -40,6 +40,15 @@ BASKA_KIMLIK = ("Ben {calisan_model_adi}. Aktenak Kağan uygulamasının içinde
 
 BULUT_KIMLIK = "Ben {calisan_model_adi}. Aktenak Kağan uygulamasında bulut üzerinden çalışan bir yapay zekâ modeliyim. Yıldırım değilim ve beni Aktenak eğitmedi."
 BOSTA_DK = 10  # bu kadar dakika kullanılmayan model bellekten çıkar; 0: hiç
+
+EK_ADIM = 4  # cevap çıkmayan aramadan sonra en çok: sayfa aç, bir kez daha ara, sayfa aç; açılmayan bir sayfanın yerine bir başkası
+SORGU_SEMA = {"type": "object", "properties": {"sorgular": {"type": "array", "items": {"type": "string", "maxLength": 100}, "minItems": 3, "maxItems": 3}}, "required": ["sorgular"]}
+BULAMADI = ("[Uygulama notu] Şimdi yanıtla. Yalnız sonuçlarda açıkça yazanı söyle. Sorunun cevabı yazmıyorsa iki kısa cümle yeter: cevabı bulamadığın ve nereye baktığın. "
+            "Aranan: {aranan}. Açılan sayfalar: {acilan}. Açılamayan sayfalar: {kapali}. Bu nottan söz etme.")
+
+# Model engeli bazen "bulamadım" diye anlatıyor; kullanıcı cevabın olmadığını sanmasın diye bu sözler uygulamanındır
+ARANAMADI = "Arama servisi şu an cevap vermiyor, bu yüzden arama yapamadım. İnternet bağlantın varsa birkaç dakika sonra yeniden sor."
+YARIM_ARANDI = "Arama servisi şu an cevap vermediği için yeniden arayamadım; birkaç dakika sonra yeniden sorabilirsin."
 
 ARACSIZ = "\nBu sohbette araç yok: dosyaya, web'e ve saate erişemezsin; gerekirse bunu söyle."
 
@@ -100,7 +109,8 @@ class Uygulama:
         self.olay = lambda o: None  # süren turun olay akışı
         self.adimlar, self.son_yanit, self.son_kullanim = [], {}, time.monotonic()
         self.web_istegi = None  # (web araması istendi mi, mesajdaki bağlantılar, mesaj): turun ilk adımı
-        self.acik_adresler = ()  # web_oku yalnız bunları açar
+        self.acik_adresler = ()  # web_oku yalnız bunları açar: mesajdaki bağlantılar ve denetimde seçilen arama sonucu
+        self.arama = None  # süren turun aramaları: sorgular, sonuclar, açılan sayfa sayısı, kalan ek adım
         self._kapaniyor = threading.Event()
         self._bekleyen_tur = False
         self.oturum.bildir = self._onay_bildir
@@ -191,9 +201,16 @@ class Uygulama:
                 sonuc = f(**arg)
             except Exception:
                 a["tamam"] = False
+                if ad == "web_ara" and self.arama:  # servis geri çeviriyorsa üstüne gitme
+                    self.arama["kalan"], self.arama["engel"] = 0, True
                 raise
             else:
                 a["tamam"] = True
+                if ad == "web_oku" and self.arama:
+                    self.arama["sayfa"] += 1
+                if ad == "web_ara" and self.arama:
+                    self.arama["sorgular"].append(arg["query"])
+                    self.arama["sonuclar"] = list({s["adres"]: s for s in [*(sonuc if isinstance(sonuc, list) else []), *self.arama["sonuclar"]]}.values())  # yeni aramanınki başta
                 a["kaynaklar"] = self._kaynaklar(ad, arg, sonuc)
                 return sonuc
             finally:
@@ -213,13 +230,17 @@ class Uygulama:
     def _sayfa_oku(self, url):
         if url not in self.acik_adresler:  # geçmişteki ya da sayfadaki bir metne uyan model kendi adresini açamasın
             raise ValueError("yalnız kullanıcının bu mesajda verdiği bağlantı açılabilir")
-        return web_oku(url)
+        s = web_oku(url)
+        donem = donem_satirlari(s["metin"], self.arama["soru"]) if self.arama and self.arama["sorgular"] else []
+        if donem:
+            self.arama["donem"] += donem
+        return {**s, f"{re.search(YIL, self.arama['soru'])[0]} yılını kapsayan dönemler": donem} if donem else s
 
     def _ilk_adim(self, mesajlar, ornekleme):
         """Kullanıcının istediği arama ya da sayfa okuma modele bırakılmaz: ilk araç çağrısını uygulama verir.
         Çağrı yine harness'ten geçer (politika, taint, onay). Yoksa None."""
         (ara, adresler, metin), self.web_istegi = self.web_istegi, None
-        cagri = lambda ad, **arg: {"id": secrets.token_hex(5)[:9], "type": "function", "function": {"name": ad, "arguments": json.dumps(arg, ensure_ascii=False)}}
+        cagri = self._cagri
         cagrilar, kullanim = [], {}
         soz = " ".join(re.sub(r"(?:https?://|www\.)\S+", " ", metin, flags=re.IGNORECASE).split())  # bağlantı sorgu değildir
         if ara:  # sorguyu model yazar ("2009'da olanı" gibi mesaj ancak önceki konuşmayla aranabilir); yazamazsa mesajın kendisi aranır
@@ -240,6 +261,63 @@ class Uygulama:
         cagrilar += [cagri("web_oku", url=a) for a in adresler] + [cagri(ad, **arg) for ad, arg in self._ilk_dosyalar(soz)]
         return {"choices": [{"message": {"role": "assistant", "content": "", "tool_calls": cagrilar}}], "usage": kullanim} if cagrilar else None
 
+    @staticmethod
+    def _cagri(ad, **arg):
+        return {"id": secrets.token_hex(5)[:9], "type": "function", "function": {"name": ad, "arguments": json.dumps(arg, ensure_ascii=False)}}
+
+    def _json_sor(self, mesajlar, ornekleme, sema) -> tuple:
+        """Aynı ön mesajlar ve araçlarla sorulur: motor konuşmayı baştan okumaz. (yanıt, token)"""
+        y = akis.istemci(self._baglanti, {**(ornekleme or {}), "temperature": 0, "max_tokens": 300, "tool_choice": "none",
+                                          "response_format": {"type": "json_schema", "json_schema": {"name": "denetim", "schema": sema}}})(
+            mesajlar, self.oturum.harness.arac_semalari, iptal=self.iptal)
+        return json.loads(y["choices"][0]["message"]["content"]), (y.get("usage") or {}).get("total_tokens") or 0
+
+    def _yeniden_bak(self, mesajlar, ornekleme):
+        """Arama soruyu yanıtlamadıysa sıradaki adım: en ilgili sonucu aç, o da yetmezse başka bir sorguyla ara. Gerek ya da hak yoksa None.
+        Web içeriğini okumuş modelin buradaki tek etkisi listeden bir sıra numarası seçmektir: adres arama sonucundan gelir,
+        yeni sorgu web içeriğini görmeyen mesajlarla yazılır. Bu yüzden çağrı temizdir; özel içerik okunmuşsa onay kartı yine çıkar."""
+        a, h = self.arama, self.oturum.harness
+        if not a or not a["sorgular"] or not a["kalan"] or "web_oku" not in h.araclar:
+            return None
+        kalan, a["kalan"] = a["kalan"], 0  # aşağıdaki her çıkış aramayı bitirir; yalnız yeni adım verilince geri konur
+        son = max(i for i, m in enumerate(mesajlar) if m["role"] == "user")
+        soz, adres, token = mesajlar[son]["content"], None, 0
+        acik = [s for s in a["sonuclar"] if s["adres"] not in self.acik_adresler][:10]
+        try:
+            if a["sonuclar"]:
+                sema = {"type": "object", "properties": {"alinti": {"type": "string", "maxLength": 160}, "cevap": {"type": "string", "maxLength": 60}, "ac": {"type": "integer", "enum": [*range(1, len(acik) + 1)] or [0]}}, "required": ["alinti", "cevap", "ac"]}
+                s, token = self._json_sor([*mesajlar, {"role": "user", "content": (
+                    "[Denetim] Mesajı henüz yanıtlama. Yukarıdaki araç sonuçlarında şu sorunun cevabı yazıyor mu?\nSoru: " + soz[:1000] +
+                    "\nalinti: cevabın geçtiği satırı sonuçlardan olduğu gibi kopyala; hiçbir satır soruyu cevaplamıyorsa boş bırak. "  # alıntı önce: yalnız cevap istenince "geçmiyor" yazıyor ya da kaçırıyor
+                    "cevap: o satırdaki ad, tarih ya da sayı; satır yoksa boş. ac: cevabın yazma olasılığı en yüksek açılmamış sayfanın numarası.\n"
+                    "Açılmamış sayfalar:\n" + "\n".join(f'{i}. {s["baslik"][:120]} ({s["adres"][:150]})' for i, s in enumerate(acik, 1)) + "\nYalnız JSON yaz.")}], ornekleme, sema)
+                okunan = sade(" ".join(m["content"] for m in mesajlar[son + 1:] if m["role"] == "tool"))
+                k, yil = re.findall(r"\w+", sade(s["cevap"])), set(re.findall(YIL, soz))
+                gecer = lambda metin: all(x in metin for x in k)
+                yilli = len(yil) != 1 or int(min(yil)) > time.localtime().tm_year - 5 or yil <= set(re.findall(YIL, s["alinti"])) or donem_satirlari(s["alinti"], *yil) or any(gecer(sade(x)) for x in a["donem"])
+                if k and gecer(okunan) and yilli:  # sonuçlarda geçmeyen ya da sorulan eski yıla ait olmayan "cevap" sayılmaz; yakın yılda sonuçlar zaten günceldir
+                    a["bakildi"] = False
+                    return None
+                if self.model["secim"]["tur"] == "gguf" and token + 8000 > self.motor.baglam:  # bir sayfa daha sığmaz
+                    return None
+                if a["sayfa"] < len(a["sorgular"]) and type(s["ac"]) is int and 1 <= s["ac"] <= len(acik):  # her aramadan bir sayfa
+                    adres = acik[s["ac"] - 1]["adres"]
+            if adres:
+                self.acik_adresler += (adres,)
+                c = self._cagri("web_oku", url=adres)
+            elif len(a["sorgular"]) == 1:
+                ilk, kume = a["sorgular"][0], lambda q: set(re.findall(r"\w+", sade(q)))
+                s, token = self._json_sor([*mesajlar[:son], {"role": "user", "content": (
+                    f'{soz}\n\n[Uygulama notu] Mesajı yanıtlama. "{ilk}" web araması cevabı bulmadı. Cevabı bulabilecek, birbirinden ve bundan farklı üç kısa arama sorgusu yaz: '
+                    "cevabı içeren bir liste, tarihçe, seçim ya da haber sayfasını hedefle. Yalnız JSON yaz.")}], ornekleme, SORGU_SEMA)
+                c = self._cagri("web_ara", query=next(q.strip()[:300] for q in s["sorgular"] if q.strip() and kume(q) != kume(ilk)))  # aynı sorgu aynı sonucu verir
+            else:
+                return None
+        except (OSError, ValueError, LookupError, TypeError, AttributeError, StopIteration):  # uç JSON şemasını bilmiyor: eskisi gibi tek arama
+            return None
+        a["kalan"], a["bakildi"], h.temiz_cagri = kalan - 1, True, c
+        return {"choices": [{"message": {"role": "assistant", "content": "", "tool_calls": [c]}}], "usage": {"total_tokens": token}}
+
     def _onay_bildir(self, b):
         if self.iptal.is_set():  # durdurma tam kart açılırken geldi: süre dolana dek beklemesin
             return self.oturum.onay_ver(b["id"], False)
@@ -251,6 +329,8 @@ class Uygulama:
         tamam = self.oturum.onayla(arac, arg, neden)
         self.olay({"t": "onay_bitti", "tamam": tamam})
         if not tamam:
+            if self.arama:  # kullanıcı istemedi: bu turda bir daha sorma
+                self.arama["kalan"] = 0
             a = {"arac": arac, "hedef": Path(arg["yol"]).name if arg.get("yol") else str(arg.get("query") or arg.get("url") or ""), "tamam": False, "vazgecildi": True}
             self.adimlar.append(a)
             self.olay({"t": "adim", **a})
@@ -262,8 +342,14 @@ class Uygulama:
             self.motor_hazirla()
             self.motor.dokun()
             self.olay({"t": "metin_bas"})
-            if self.web_istegi and (y := self._ilk_adim(mesajlar, ornekleme)):
+            if self.web_istegi and (y := self._ilk_adim(mesajlar, ornekleme)) or (y := self._yeniden_bak(mesajlar, ornekleme)):
                 return y
+            engel = self.arama and self.arama["engel"]
+            if engel and not self.arama["sorgular"] and all(a["arac"] == "web_ara" for a in self.adimlar):  # elde hiçbir şey yok: modele sorulsa hafızadan uydurabilir
+                return {"choices": [{"message": {"role": "assistant", "content": ARANAMADI}}]}
+            if self.arama and self.arama["bakildi"]:
+                mesajlar = [*mesajlar, {"role": "user", "content": BULAMADI.format(
+                    aranan="; ".join(self.arama["sorgular"]), **{k: "; ".join(a["hedef"] for a in self.adimlar if a["arac"] == "web_oku" and a["tamam"] is t) or "yok" for k, t in (("acilan", True), ("kapali", False))})}]
 
             def parca(metin):
                 nonlocal taranan
@@ -287,6 +373,9 @@ class Uygulama:
             finally:
                 self.son_kullanim = time.monotonic()
                 self.motor.dokun()
+            m = y["choices"][0]["message"]
+            if engel and not m.get("tool_calls"):
+                m["content"] = f'{(m.get("content") or "").strip()}\n\n{YARIM_ARANDI if self.arama["sorgular"] else ARANAMADI}'.strip()
             k = y.get("usage") or {}
             self.son_yanit = {"hiz": y.get("hiz"), "token": k.get("total_tokens"), "uretilen": k.get("completion_tokens")}
             return y
@@ -705,6 +794,7 @@ class Uygulama:
         y = {"rol": "a", "model": self.model["ad"]}
         adresler = mesajdaki_adresler(metin) if self.model["arac"] is not False else []
         self.acik_adresler, self.web_istegi = tuple(adresler), (web_ara_istendi, adresler, metin)
+        self.arama = {"soru": metin, "sorgular": [], "sonuclar": [], "donem": [], "sayfa": 0, "kalan": EK_ADIM, "bakildi": False, "engel": False}
         try:
             y["metin"] = h.tur(metin)
         except Durduruldu:
@@ -715,7 +805,7 @@ class Uygulama:
         except OSError as e:
             y |= {"rol": "h", "metin": f"Modele ulaşılamadı: {getattr(e, 'reason', e)}"}
         finally:
-            self.acik_adresler, self.web_istegi = (), None
+            self.acik_adresler, self.web_istegi, self.arama = (), None, None
         s = self.son_yanit
         y |= {"adimlar": self.adimlar, "sure": round(time.monotonic() - bas, 1), "hiz": round(s["hiz"], 1) if s.get("hiz") and (s.get("uretilen") or 0) >= 10 else None, "token": s.get("token")}
         if self.model["secim"]["tur"] == "gguf" and s.get("token"):

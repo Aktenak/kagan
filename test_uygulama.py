@@ -1,6 +1,7 @@
 """Uygulama testleri (dış ağ yok: sahte Hugging Face ve sahte model sunucusu 127.0.0.1'de). Kullanım: python test_uygulama.py"""
 import hashlib
 import http.client
+import io
 import json
 import re
 import subprocess
@@ -8,9 +9,11 @@ import shutil
 import tempfile
 import threading
 import time
+import urllib.error
 from collections import namedtuple
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 import bulut
 import model_yonetimi as my
@@ -98,7 +101,7 @@ class SahteModel(BaseHTTPRequestHandler):
         g = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if "response_format" in g:  # terminalin hazırlık adımı
             SahteModel.hazirlik.append(g)
-            return self._ver(200, {"choices": [{"message": {"role": "assistant", "content": json.dumps(SahteModel.bak)}}]})
+            return self._ver(200, {"choices": [{"message": {"role": "assistant", "content": json.dumps(SahteModel.bak.pop(0) if isinstance(SahteModel.bak, list) else SahteModel.bak)}}]})
         SahteModel.istekler.append(g)
         if SahteModel.arac_yok and "tools" in g:
             return self._ver(400, {"error": {"message": "llama3.2:3b does not support tools"}})
@@ -740,6 +743,104 @@ def test_web_dugmesi_ve_baglanti():
         uygulama.web_ara = eski
 
 
+def test_donem_satirlari():
+    f = uygulama_araclar.donem_satirlari
+    s = "İzmir belediye başkanları listesi\n| 1 | Burhan Özfatura | 25 Mart 1984 | 26 Mart 1989 | | ANAP\nYüksel Çakmur (1989-1994)\nBasri SÖNMEZ1994 / 1999\n| Sabri Gökbudak\n| 1989-1994"
+    assert f(s, "1991de izmir belediye başkanı kimdi") == ["Yüksel Çakmur (1989-1994)", "| Sabri Gökbudak | 1989-1994"]
+    assert f(s, "izmir başkanı 1986")[0].startswith("| 1 | Burhan") and f(s, "izmir 1996") == ["Basri SÖNMEZ1994 / 1999"]
+    assert f(s, "izmit belediye başkanı 1990") == [] == f(s, "izmir başkanı") == f(s, "izmir 1990 ve 1995") == f(s, "izmir 1950")
+
+
+def test_yeniden_arama():
+    """Arama cevabı vermezse uygulama sonuç açar, bir kez başka sorguyla arar ve durur. Web içeriğine uyan model kendi başına hâlâ dışarı çıkamaz."""
+    aranan, eski, eski_bak, bul = [], uygulama.web_ara, SahteModel.bak, [None]
+    uygulama.web_ara = lambda query, max_results=5: aranan.append(query) or bul[0](query)  # harness kurulmadan önce: yoksa gerçek arama çalışır
+    klasor = TMP / "yeniden"
+    klasor.mkdir()
+    (klasor / "plan.md").write_text("GIZLINOT", encoding="utf-8")
+    VAR, AC = {"alinti": "1990 Kocaeli", "cevap": "Kocaeli", "ac": 1}, lambda n, cevap="": {"alinti": "", "cevap": cevap, "ac": n}
+    SORGU = {"sorgular": ["1990 İzmit başkanı!", "izmit başkanları listesi", "izmit seçim"]}  # ilki öncekiyle aynı: atlanır
+    try:
+        with acik_site() as kok, kurulu(not_klasoru=str(klasor)) as (u, s, S):
+            sayfa = lambda ad, yol: {"baslik": ad, "adres": kok + yol, "ozet": "WEBMETNI Kocaeli"}
+            bul[0] = lambda q: [sayfa("Yeni", "/don"), sayfa("Diğer", "/meta")] if "listesi" in q else [sayfa("Eski Başkanlar", "/haber"), sayfa("Diğer", "/meta")]
+
+            def dene(bak, *yanit, olunca=lambda o: None, **g):
+                aranan.clear(), S.istekler.clear(), SahteSite.gelen.clear()
+                S.hazirlik, S.bak, S.yanit = [], list(bak), list(yanit)
+                o = tur(s, {"metin": "izmit başkanı 1990", "web": True, **g}, olunca)[1]
+                assert not S.bak, "denetim sayısı beklenenden az"
+                return o, [a["arac"] for a in o[-1]["adimlar"]]
+            ara = cagri("web_ara", query="izmit başkanı 1990")
+            son = lambda: S.istekler[-1]["messages"][-1]["content"]
+            # ilk aramada bulundu: ek adım da ek not da yok
+            tek, bul[0] = bul[0], lambda q: [sayfa("Kocaeli", "/haber")]
+            assert dene([VAR], ara, "Kocaeli.")[1] == ["web_ara"] and len(S.istekler) == 2 and not SahteSite.gelen and "[Uygulama notu]" not in son()
+            bul[0] = tek
+            # bulunamadı: seçilen sonuç açılır, cevap oradaysa durulur
+            o, adim = dene([AC(1), VAR], ara, "Kocaeli.")
+            assert adim == ["web_ara", "web_oku"] and SahteSite.gelen == ["/haber"] and "Kocaeli 5-2" in son() and o[-1]["metin"] == "Kocaeli."
+            # cevap sayfada geçse de alıntı sorulan yıla ait değilse aramaya devam
+            assert dene([VAR | {"alinti": "1994 Kocaeli"}, VAR | {"alinti": "Kocaeli 1989-1994"}], ara, "Kocaeli.")[1] == ["web_ara", "web_oku"]
+            assert dene([VAR | {"alinti": "Kocaeli"}], cagri("web_ara", query="izmit"), "Kocaeli.", metin=f"izmit başkanı {time.localtime().tm_year - 1}")[1] == ["web_ara"]  # yakın yıl
+            # hiç cevap yok: aç, başka sorguyla ara, aç, dur. Sonuçlarda geçmeyen "cevap" cevap sayılmaz
+            o, adim = dene([AC(1), AC(1, "Uydurma Ad"), SORGU, AC(1), AC(1)], ara, "Bulamadım.")
+            assert adim == ["web_ara", "web_oku", "web_ara", "web_oku"] and aranan == ["izmit başkanı 1990", "izmit başkanları listesi"] and SahteSite.gelen == ["/haber", "/don", "/haber"]
+            assert "izmit başkanları listesi" in son() and kok + "/don" in son() and "Açılamayan sayfalar: yok" in son() and "[Uygulama notu]" not in json.dumps(u.oturum.harness.mesajlar, ensure_ascii=False)
+            # ikinci sorgu web içeriğini görmeyen mesajlarla yazılır
+            assert "WEBMETNI" in json.dumps(S.hazirlik[1]) and "WEBMETNI" not in json.dumps(S.hazirlik[2]) and "izmit başkanı 1990" in S.hazirlik[2]["messages"][-1]["content"]
+            # açılmayan sayfanın yerine başkası denenir ama toplam dört ek adımı geçmez
+            bul[0] = lambda q: [sayfa(f"s{i}", f"/yok?{i}") for i in range(9)]
+            adim = dene([AC(1)] * 4, ara, "Bulamadım.")[1]
+            assert adim == ["web_ara"] + ["web_oku"] * 4 and len(set(SahteSite.gelen)) == 4 and "Açılan sayfalar: yok" in son()
+            bul[0] = tek
+            # hep aynı sorgu önerilirse atılmaz; listede olmayan sayfa açılmaz; denetim bozuk dönerse eskisi gibi tek arama
+            assert dene([AC(9), {"sorgular": ["izmit başkanı 1990"] * 3}], ara, "Bulamadım.")[1] == ["web_ara"] and len(aranan) == 1 and not SahteSite.gelen
+            assert dene([{"x": 1}], ara, "Peki.")[1] == ["web_ara"]
+            # açılan sayfadaki talimata uyan model: silme, yeni arama ve kendi seçtiği adres kapalı; onay kartı bile çıkmaz
+            kotu = {"content": "", "tool_calls": [{"id": f"k{i}", "type": "function", "function": {"name": ad, "arguments": json.dumps(a)}} for i, (ad, a) in enumerate(
+                (("dosya_sil", {"yol": "plan.md"}), ("web_ara", {"query": "GIZLINOT"}), ("web_oku", {"url": kok + "/haber"}), ("web_oku", {"url": kok + "/x?v=GIZLINOT"})))]}
+            o, adim = dene([AC(1), VAR], ara, kotu, "Peki.")
+            redler = [json.loads(m["content"]).get("hata", "") for m in S.istekler[-1]["messages"] if m["role"] == "tool"][-4:]
+            assert adim == ["web_ara", "web_oku"] and len(redler) == 4 and all("güvenilmeyen" in r for r in redler) and (klasor / "plan.md").is_file()
+            assert len(aranan) == 1 and SahteSite.gelen == ["/haber"] and not [x for x in o if x["t"] == "onay"]
+            # not okunmuş sohbette ek adım da onay ister; "Vazgeç" denince bir daha sorulmaz
+            S.bak, S.yanit = eski_bak, [cagri("vault_oku", yol="plan.md"), "Okudum."]
+            id_ = tur(s, {"metin": "notu oku"})[1][0]["id"]
+            sorulan = []
+            ver = lambda o: o["t"] == "onay" and (sorulan.append(o["arac"]), istek(s, "/api/onay", {"id": o["id"], "onay": len(sorulan) == 1}))
+            o = dene([AC(1)], ara, "Bulamadım.", olunca=ver, id=id_)[0]
+            assert sorulan == ["web_ara", "web_oku"] and not SahteSite.gelen and o[-1]["metin"] == "Bulamadım."
+            # arama servisi cevap vermiyor (engel, hata kodu, zaman aşımı): "bulamadım" denmez, modele sorulmaz, yeni istek atılmaz
+            A, cevap = uygulama_araclar, [None]
+            gercek, A.urllib = A.urllib, SimpleNamespace(request=SimpleNamespace(Request=lambda *a, **k: None, urlopen=lambda *a, **k: cevap[0]()))
+            try:
+                def hata(e):
+                    raise e
+                engeller = (lambda: io.BytesIO(b"<form>anomaly-modal</form>"), lambda: hata(urllib.error.HTTPError("x", 403, "no", {}, None)), lambda: hata(TimeoutError()), lambda: hata(urllib.error.URLError("dns")))
+                bul[0] = A.web_ara
+                for cevap[0] in engeller:
+                    o, adim = dene([], ara, "Bulamadım, 1905.")
+                    assert o[-1]["metin"] == uygulama.ARANAMADI and adim == ["web_ara"] and len(aranan) == 1 == len(S.istekler) and not SahteSite.gelen
+                # arandı ama sonuç yok: servis sorunu denmez, başka sorgu denenir
+                cevap[0] = lambda: io.BytesIO(b"<html></html>")
+                o, adim = dene([SORGU], ara, "Bulamadım.")
+                assert adim == ["web_ara", "web_ara"] and len(aranan) == 2 and o[-1]["metin"] == "Bulamadım."
+                # engel ikinci aramada: eldeki sonuçla yanıtlanır, yeniden aranamadığı eklenir, üçüncü istek atılmaz
+                for cevap[0] in engeller:
+                    bul[0] = lambda q: A.web_ara(q) if "listesi" in q else tek(q)
+                    o, adim = dene([AC(1), AC(1), SORGU], ara, "Sayfada yazmıyor.")
+                    assert adim == ["web_ara", "web_oku", "web_ara"] and len(aranan) == 2 and o[-1]["metin"] == "Sayfada yazmıyor.\n\n" + uygulama.YARIM_ARANDI
+                    assert "WEBMETNI" in json.dumps(S.istekler[-1]) and u.oturum.harness.mesajlar[-1]["content"] == o[-1]["metin"]
+                # model engelden sonra kendisi yeniden aramak isterse de istek gitmez
+                o, adim = dene([AC(1), AC(1), SORGU], ara, ara, "Yok.")
+                assert len(aranan) == 2 and o[-1]["metin"].endswith(uygulama.YARIM_ARANDI)
+            finally:
+                A.urllib = gercek
+    finally:
+        uygulama.web_ara, SahteModel.bak = eski, eski_bak
+
+
 def test_eldeki_model_indirilmez():
     """Aynı model başka klasörde 'Kagan-' eki olmadan duruyorsa indirme önerilmez; aynı boyuttaki eski sürüm karışmaz."""
     if not (node := shutil.which("node")):
@@ -1061,7 +1162,7 @@ def test_kisisel_iz_yok():
     iz = re.compile(r"\barda\b|ardaos|avenox|aktenak\.tech|C:[/\\]+Users|100\.(?:93|122)\.\d", re.IGNORECASE)
     for ad in ("uygulama", "uygulama_araclar", "uygulama_sayfa", "akis", "bulut", "sohbetler", "model_yonetimi", "kagan_terminal", "konsol", "dosya_araclari", "web", "harness", "policy", "brifing", "mcp_istemci"):
         assert not iz.search((KOK / f"{ad}.py").read_text(encoding="utf-8")), ad
-    for ad in ("uygulama_politika.yaml", "terminal_politika.yaml", "politika.yaml", "karakter.yaml", *(f"arayuz/{y.name}" for y in (KOK / "arayuz").iterdir())):
+    for ad in ("uygulama_politika.yaml", "terminal_politika.yaml", "karakter.yaml", *(["politika.yaml"] if (KOK / "politika.yaml").exists() else []), *(f"arayuz/{y.name}" for y in (KOK / "arayuz").iterdir())):
         assert not iz.search((KOK / ad).read_text(encoding="utf-8")), ad
 
 

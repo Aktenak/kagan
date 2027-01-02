@@ -388,6 +388,7 @@ class Harness:
         self.rol = rol
         self.tur_makbuzlari, self.arac_cagrildi = set(), False  # süren tur; guvenli_on_ek okur
         self.gosterilen = ""  # süren yanıtın kullanıcıya akıtılmış kısmı (akıtan istemci doldurur)
+        self.temiz_cagri = None  # uygulamanın kendi kurduğu, web içeriğinden metin taşımayan çağrı nesnesi: taint yalnız ona işlemez
         self.ozel_kalici = False  # araç mesajı bağlamdan çıksa da (özet, içe aktarma) sohbette özel içerik var
         self.mcp_semalari = {}  # MCP aracının geçerli parametre şeması (politika şeması yoksa sunucununki)
 
@@ -524,7 +525,7 @@ class Harness:
         except (ValueError, OSError) as e:
             self.gunluk.yaz("arac_red", arac=ad, neden=f"geçersiz argüman: {e}")
             return {"hata": f"argümanlar geçersiz: {e}"}, False
-        karar = self.politika.karar(ad, arg, taint)
+        karar = self.politika.karar(ad, arg, taint and cagri is not self.temiz_cagri)  # nesne kimliği: model kendi çağrısını temiz gösteremez
         if karar.sonuc == "izin" and self.politika.araclar[ad].get("dis_ag") and self.ozel_okundu():  # taint tur sonunda sıfırlanır, okunan not sohbette kalır
             karar.sonuc, karar.neden = "onay", "bu sohbette notunuz okundu; aşağıdaki sorgu internete gidecek"
         if karar.sonuc == "onay" and not self.onayla(ad, arg, karar.neden):

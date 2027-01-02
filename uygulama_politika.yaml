@@ -55,7 +55,7 @@ araclar:
         query: {type: string, description: "Arama sorgusu"}
         max_results: {type: integer, description: "En fazla kaç sonuç (varsayılan 5)"}
       required: [query]
-  web_oku:                # model göremez ve çağıramaz: yalnız kullanıcının o mesajda verdiği bağlantıyı uygulama açar
+  web_oku:                # model göremez ve çağıramaz: uygulama, yalnız kullanıcının o mesajda verdiği bağlantıyı ya da cevap çıkmayan aramanın bir sonucunu açar
     sinif: okuma
     guvenilmeyen: true
     dis_ag: true
